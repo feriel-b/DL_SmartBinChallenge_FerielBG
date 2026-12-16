@@ -1,4 +1,4 @@
-"""Your app.    Run: streamlit run app.py"""
+"""Your app.2    Run: streamlit run app.py"""
 import hmac
 import time
 from pathlib import Path
@@ -22,8 +22,8 @@ def get_model(changed_at):          # reloaded only when model.pt changes
 
 
 def try_page(model):
-    # TO_DO 6: this page is yours. Change the texts, the colours, the layout, say which bin to use, add "not sure"...
-    st.header("Which bin?")
+    st.header("What material is this?")
+    st.write("Photograph one item at a time. Keep it in focus and fill the frame.")
     source = st.radio("Photo", ["Upload", "Camera"], horizontal=True)
     if source == "Upload":
         file = st.file_uploader("Choose a photo", type=["jpg", "jpeg", "png"])
@@ -36,14 +36,31 @@ def try_page(model):
     best = max(range(len(CLASSES)), key=lambda i: probabilities[i])
     left, right = st.columns(2)
     left.image(image)
-    right.metric(f"{probabilities[best]:.0%} sure", CLASSES[best].capitalize())
+    right.metric("Predicted material", CLASSES[best].capitalize())
+    right.caption(f"Model score {probabilities[best]:.0%}")
+    runner_up = sorted(range(len(CLASSES)), key=probabilities.__getitem__)[-2]
+    if probabilities[best] - probabilities[runner_up] < 0.15:
+        right.info(f"{CLASSES[runner_up].capitalize()} scored close behind. Try a second angle.")
     right.bar_chart(pd.Series(probabilities, index=CLASSES), horizontal=True)
 
 
 def about_page():
     st.header("How we built it")
-    # TO_DO 7: tell visitors who you are, which model you chose, what you tried and what it changed.
-    st.write("Write your story here.")
+    st.write("The baseline uses MobileNetV3 Small with ImageNet weights. "
+             "Its new output layer learns five material scores from the course photos.")
+    st.write("All runs use 400 training photos and the same 100 validation photos "
+             "(20 per material). The baseline classified 66 correctly. In the second run, "
+             "we fine-tuned the last four feature blocks and the classifier, using random "
+             "crops, flips and lighting changes. The best checkpoint, at epoch 3, "
+             "classified 73 validation photos correctly.")
+    st.write("We then fine-tuned the whole network and compared one photo with an average "
+             "of four views. Epoch 7 scored 79/100 with one view and 74/100 with four. "
+             "That experiment favored the single view.")
+    st.write("We also fitted a second classifier on texture patterns from the same 400 training "
+             "photos. On one saved checkpoint, averaging its material scores with MobileNet's "
+             "raised validation accuracy from 77/100 to 80/100.")
+    st.caption("If the top two scores differ by less than 15 percentage points, "
+               "the app suggests another angle. This is a display rule, not a measured error rate.")
 
 
 # ------------------------------------------------------------------ submission page: complete, nothing to change
@@ -125,7 +142,7 @@ if MODEL_FILE.exists():
     version = MODEL_FILE.stat().st_mtime
     model = get_model(version)
 else:
-    st.info("No model yet. Complete the TO_DOs, then run: python train.py")
+    st.info("Run python train.py to train the classifier and enable photo predictions.")
 
 try_tab, about_tab, submit_tab = st.tabs(["Try it", "About", "Submit"])
 with try_tab:
